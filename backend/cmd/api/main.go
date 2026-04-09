@@ -25,6 +25,12 @@ type healthResponse struct {
 	Redis  string `json:"redis"`
 }
 
+func respondJSON(w http.ResponseWriter, status int, data interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(data)
+}
+
 func main() {
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -105,6 +111,13 @@ func main() {
 		})
 	})
 
+	// Export API key
+	exportAPIKey := os.Getenv("EXPORT_API_KEY")
+	if exportAPIKey == "" {
+		exportAPIKey = "dev-export-key-change-in-prod"
+		log.Println("WARNING: using default EXPORT_API_KEY, set in production!")
+	}
+
 	r.Route("/api/v1", func(r chi.Router) {
 		// Auth routes (public)
 		r.Route("/auth", func(r chi.Router) {
@@ -113,11 +126,49 @@ func main() {
 			r.Post("/forgot-password", authHandler.ForgotPassword)
 		})
 
-		// Protected routes
+		// Protected routes (require valid JWT)
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.JWTAuth(authService))
+
+			// Auth actions
 			r.Post("/auth/logout", authHandler.Logout)
-			// TODO: add protected domain routes here
+
+			// Branch-scoped routes (branch users only see their data)
+			r.Route("/branches/{branchID}", func(r chi.Router) {
+				r.Use(middleware.BranchIsolation)
+				// Placeholder — will be replaced by domain routes
+				r.Get("/", func(w http.ResponseWriter, r *http.Request) {
+					branchID := chi.URLParam(r, "branchID")
+					respondJSON(w, http.StatusOK, map[string]string{
+						"branch_id": branchID,
+						"message":   "branch data placeholder",
+					})
+				})
+			})
+
+			// HQ routes (hq_admin only)
+			r.Route("/hq", func(r chi.Router) {
+				r.Use(middleware.RequireHQ)
+				r.Use(middleware.HQReadOnly)
+				// Placeholder — will be replaced by HQ domain routes
+				r.Get("/", func(w http.ResponseWriter, r *http.Request) {
+					respondJSON(w, http.StatusOK, map[string]string{
+						"message": "HQ dashboard placeholder",
+					})
+				})
+			})
+
+			// Export routes (require API key + HQ role)
+			r.Route("/export", func(r chi.Router) {
+				r.Use(middleware.RequireHQ)
+				r.Use(middleware.APIKeyAuth(exportAPIKey))
+				// Placeholder — will be replaced by export routes
+				r.Get("/", func(w http.ResponseWriter, r *http.Request) {
+					respondJSON(w, http.StatusOK, map[string]string{
+						"message": "export placeholder",
+					})
+				})
+			})
 		})
 	})
 
