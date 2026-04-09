@@ -14,11 +14,13 @@ import (
 	"github.com/annduke/hasu-pos/backend/internal/catalog"
 	"github.com/annduke/hasu-pos/backend/internal/conflicts"
 	"github.com/annduke/hasu-pos/backend/internal/db"
+	"github.com/annduke/hasu-pos/backend/internal/einvoice"
 	"github.com/annduke/hasu-pos/backend/internal/inventory"
 	"github.com/annduke/hasu-pos/backend/internal/middleware"
 	"github.com/annduke/hasu-pos/backend/internal/orders"
 	"github.com/annduke/hasu-pos/backend/internal/promotions"
 	"github.com/annduke/hasu-pos/backend/internal/redis"
+	"github.com/annduke/hasu-pos/backend/internal/reports"
 	"github.com/annduke/hasu-pos/backend/internal/returns"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
@@ -111,6 +113,14 @@ func main() {
 	// Initialize returns (depends on inventory + promotions)
 	returnsService := returns.NewService(pool, inventoryService, promotionsService)
 	returnsHandler := returns.NewHandler(returnsService)
+
+	// Initialize reports
+	reportsService := reports.NewService(pool)
+	reportsHandler := reports.NewHandler(reportsService)
+
+	// Initialize e-invoice
+	einvoiceService := einvoice.NewService(pool)
+	einvoiceHandler := einvoice.NewHandler(einvoiceService)
 
 	r := chi.NewRouter()
 
@@ -218,6 +228,20 @@ func main() {
 					r.Post("/", returnsHandler.CreateReturn)
 					r.Get("/{returnID}", returnsHandler.GetReturn)
 				})
+
+				// Reports (branch-scoped)
+				r.Route("/reports", func(r chi.Router) {
+					r.Get("/sales", reportsHandler.GetSalesReport)
+					r.Get("/negative-stock", reportsHandler.GetNegativeStockReport)
+				})
+
+				// E-invoice previews
+				r.Route("/einvoice", func(r chi.Router) {
+					r.Get("/", einvoiceHandler.ListPreviews)
+					r.Post("/", einvoiceHandler.CreatePreview)
+					r.Get("/{previewID}", einvoiceHandler.GetPreview)
+					r.Patch("/{previewID}/preview", einvoiceHandler.MarkPreviewed)
+				})
 			})
 
 			// HQ routes (hq_admin only)
@@ -245,6 +269,13 @@ func main() {
 					r.Patch("/{promotionID}/toggle", promotionsHandler.TogglePromotion)
 					r.Delete("/{promotionID}", promotionsHandler.DeletePromotion)
 				})
+
+				// HQ Reports (cross-branch)
+				r.Route("/reports", func(r chi.Router) {
+					r.Get("/sales", reportsHandler.GetHQSalesReport)
+					r.Get("/consolidated", reportsHandler.GetConsolidatedReport)
+					r.Get("/negative-stock", reportsHandler.GetHQNegativeStock)
+				})
 			})
 
 			// Promotions calculation (any authenticated user — branch needs this for orders)
@@ -254,12 +285,12 @@ func main() {
 			r.Route("/export", func(r chi.Router) {
 				r.Use(middleware.RequireHQ)
 				r.Use(middleware.APIKeyAuth(exportAPIKey))
-				// Placeholder — will be replaced by export routes
-				r.Get("/", func(w http.ResponseWriter, r *http.Request) {
-					respondJSON(w, http.StatusOK, map[string]string{
-						"message": "export placeholder",
-					})
-				})
+				r.Get("/orders", reportsHandler.ExportOrders)
+				r.Get("/returns", reportsHandler.ExportReturns)
+				r.Get("/inventory", reportsHandler.ExportInventory)
+				r.Get("/products", reportsHandler.ExportProducts)
+				r.Get("/promotions", reportsHandler.ExportPromotions)
+				r.Get("/negative-stock", reportsHandler.ExportNegativeStock)
 			})
 		})
 	})
