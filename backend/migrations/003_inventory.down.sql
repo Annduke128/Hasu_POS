@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS inventory_adjustments CASCADE;
+DROP TABLE IF EXISTS inventory CASCADE;

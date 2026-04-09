@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS e_invoice_previews CASCADE;
+DROP TABLE IF EXISTS sku_conflicts CASCADE;
