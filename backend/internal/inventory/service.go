@@ -230,9 +230,29 @@ func (s *Service) DecrementStock(ctx context.Context, productID, branchID string
 		_ = tx.Rollback(ctx)
 	}()
 
+	inv, wentNegative, err := s.decrementStockInternal(ctx, tx, productID, branchID, quantity, orderID, accountID)
+	if err != nil {
+		return nil, false, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, false, fmt.Errorf("commit tx: %w", err)
+	}
+
+	return inv, wentNegative, nil
+}
+
+// DecrementStockTx reduces stock within an existing transaction (used by orders)
+func (s *Service) DecrementStockTx(ctx context.Context, tx pgx.Tx, productID, branchID string, quantity float64, orderID string, accountID string) (*Inventory, bool, error) {
+	return s.decrementStockInternal(ctx, tx, productID, branchID, quantity, orderID, accountID)
+}
+
+// decrementStockInternal is the shared implementation for DecrementStock and DecrementStockTx
+func (s *Service) decrementStockInternal(ctx context.Context, tx pgx.Tx, productID, branchID string, quantity float64, orderID string, accountID string) (*Inventory, bool, error) {
+
 	var existingID string
 	var currentQty float64
-	err = tx.QueryRow(ctx, `
+	err := tx.QueryRow(ctx, `
 		SELECT id, quantity FROM inventory
 		WHERE product_id = $1 AND branch_id = $2
 		FOR UPDATE
@@ -271,10 +291,6 @@ func (s *Service) DecrementStock(ctx context.Context, productID, branchID string
 	`, productID, branchID, -quantity, currentQty, newQty, referenceID, referenceType, createdBy)
 	if err != nil {
 		return nil, false, fmt.Errorf("insert adjustment: %w", err)
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return nil, false, fmt.Errorf("commit tx: %w", err)
 	}
 
 	return inv, newQty < 0, nil

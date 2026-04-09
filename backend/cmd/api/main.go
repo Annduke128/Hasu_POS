@@ -16,6 +16,7 @@ import (
 	"github.com/annduke/hasu-pos/backend/internal/db"
 	"github.com/annduke/hasu-pos/backend/internal/inventory"
 	"github.com/annduke/hasu-pos/backend/internal/middleware"
+	"github.com/annduke/hasu-pos/backend/internal/orders"
 	"github.com/annduke/hasu-pos/backend/internal/promotions"
 	"github.com/annduke/hasu-pos/backend/internal/redis"
 	"github.com/go-chi/chi/v5"
@@ -101,6 +102,10 @@ func main() {
 	// Initialize promotions
 	promotionsService := promotions.NewService(pool)
 	promotionsHandler := promotions.NewHandler(promotionsService)
+
+	// Initialize orders (depends on inventory + promotions)
+	ordersService := orders.NewService(pool, inventoryService, promotionsService)
+	ordersHandler := orders.NewHandler(ordersService)
 
 	r := chi.NewRouter()
 
@@ -194,6 +199,13 @@ func main() {
 
 				// Promotions (branch view)
 				r.Get("/promotions", promotionsHandler.ListPromotions)
+
+				// Orders
+				r.Route("/orders", func(r chi.Router) {
+					r.Get("/", ordersHandler.ListOrders)
+					r.Post("/", ordersHandler.CreateOrder)
+					r.Get("/{orderID}", ordersHandler.GetOrder)
+				})
 			})
 
 			// HQ routes (hq_admin only)
