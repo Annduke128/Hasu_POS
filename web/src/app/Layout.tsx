@@ -4,6 +4,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { clearOfflineData } from "../offline/db";
 import { api, clearTokens } from "../shared/api";
 import { API, ROUTES } from "../shared/constants";
+import { SyncStatusBar } from "../sync";
 import { selectIsHQ, useAuthStore } from "./store";
 
 interface NavItem {
@@ -80,7 +81,7 @@ export function AppLayout() {
 					))}
 				</nav>
 				<div className="sidebar__footer">
-					<SyncIndicator />
+					<SyncStatusBar />
 					<button
 						type="button"
 						className="sidebar__logout"
@@ -97,36 +98,6 @@ export function AppLayout() {
 	);
 }
 
-function SyncIndicator() {
-	const isOnline = useOnlineStatus();
-	return (
-		<div
-			className={`sync-indicator ${isOnline ? "sync-indicator--online" : "sync-indicator--offline"}`}
-		>
-			<span className="sync-indicator__dot" />
-			<span>{isOnline ? "Online" : "Offline"}</span>
-		</div>
-	);
-}
-
-// Simple online/offline hook
-function useOnlineStatus() {
-	const [online, setOnline] = useState(navigator.onLine);
-
-	useEffect(() => {
-		const goOnline = () => setOnline(true);
-		const goOffline = () => setOnline(false);
-		window.addEventListener("online", goOnline);
-		window.addEventListener("offline", goOffline);
-		return () => {
-			window.removeEventListener("online", goOnline);
-			window.removeEventListener("offline", goOffline);
-		};
-	}, []);
-
-	return online;
-}
-
 // Simple placeholder pages for routes not yet implemented
 export function PlaceholderPage({ title }: { title: string }) {
 	return (
@@ -136,6 +107,3 @@ export function PlaceholderPage({ title }: { title: string }) {
 		</div>
 	);
 }
-
-// Need React imports for hooks
-import { useEffect, useState } from "react";
