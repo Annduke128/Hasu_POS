@@ -12,8 +12,11 @@ import (
 
 	"github.com/annduke/hasu-pos/backend/internal/auth"
 	"github.com/annduke/hasu-pos/backend/internal/catalog"
+	"github.com/annduke/hasu-pos/backend/internal/conflicts"
 	"github.com/annduke/hasu-pos/backend/internal/db"
+	"github.com/annduke/hasu-pos/backend/internal/inventory"
 	"github.com/annduke/hasu-pos/backend/internal/middleware"
+	"github.com/annduke/hasu-pos/backend/internal/promotions"
 	"github.com/annduke/hasu-pos/backend/internal/redis"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
@@ -87,6 +90,18 @@ func main() {
 	catalogService := catalog.NewService(pool)
 	catalogHandler := catalog.NewHandler(catalogService)
 
+	// Initialize conflicts (SKU conflict workflow)
+	conflictsService := conflicts.NewService(pool)
+	conflictsHandler := conflicts.NewHandler(conflictsService)
+
+	// Initialize inventory
+	inventoryService := inventory.NewService(pool)
+	inventoryHandler := inventory.NewHandler(inventoryService)
+
+	// Initialize promotions
+	promotionsService := promotions.NewService(pool)
+	promotionsHandler := promotions.NewHandler(promotionsService)
+
 	r := chi.NewRouter()
 
 	r.Use(cors.Handler(cors.Options{
@@ -157,16 +172,59 @@ func main() {
 						r.Delete("/price", catalogHandler.DeleteBranchPrice)
 					})
 				})
+
+				// SKU Conflicts (branch-side: create override, submit local, list)
+				r.Route("/conflicts", func(r chi.Router) {
+					r.Get("/", conflictsHandler.ListConflicts)
+					r.Post("/override", conflictsHandler.CreateOverride)
+					r.Post("/submit-local", conflictsHandler.SubmitLocalSKU)
+				})
+
+				// Inventory
+				r.Route("/inventory", func(r chi.Router) {
+					r.Get("/", inventoryHandler.ListInventory)
+					r.Post("/import", inventoryHandler.ImportStock)
+					r.Get("/negative", inventoryHandler.GetNegativeStock)
+					r.Route("/{productID}", func(r chi.Router) {
+						r.Get("/", inventoryHandler.GetStock)
+						r.Post("/adjust", inventoryHandler.AdjustStock)
+						r.Get("/adjustments", inventoryHandler.GetAdjustments)
+					})
+				})
+
+				// Promotions (branch view)
+				r.Get("/promotions", promotionsHandler.ListPromotions)
 			})
 
 			// HQ routes (hq_admin only)
 			r.Route("/hq", func(r chi.Router) {
 				r.Use(middleware.RequireHQ)
-				r.Use(middleware.HQReadOnly)
 
-				// HQ product list (all products across system)
-				r.Get("/products", catalogHandler.HQListProducts)
+				// Read-only HQ routes
+				r.Group(func(r chi.Router) {
+					r.Use(middleware.HQReadOnly)
+					r.Get("/products", catalogHandler.HQListProducts)
+				})
+
+				// SKU Conflict resolution (HQ resolves conflicts)
+				r.Route("/conflicts", func(r chi.Router) {
+					r.Get("/pending", conflictsHandler.ListPendingConflicts)
+					r.Get("/{conflictID}", conflictsHandler.GetConflict)
+					r.Post("/{conflictID}/resolve", conflictsHandler.ResolveConflict)
+				})
+
+				// Promotions management (HQ creates/manages promotions)
+				r.Route("/promotions", func(r chi.Router) {
+					r.Post("/", promotionsHandler.CreatePromotion)
+					r.Get("/{promotionID}", promotionsHandler.GetPromotion)
+					r.Put("/{promotionID}", promotionsHandler.UpdatePromotion)
+					r.Patch("/{promotionID}/toggle", promotionsHandler.TogglePromotion)
+					r.Delete("/{promotionID}", promotionsHandler.DeletePromotion)
+				})
 			})
+
+			// Promotions calculation (any authenticated user — branch needs this for orders)
+			r.Post("/promotions/calculate", promotionsHandler.CalculatePromotions)
 
 			// Export routes (require API key + HQ role)
 			r.Route("/export", func(r chi.Router) {
