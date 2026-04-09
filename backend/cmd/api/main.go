@@ -10,7 +10,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/annduke/hasu-pos/backend/internal/auth"
 	"github.com/annduke/hasu-pos/backend/internal/db"
+	"github.com/annduke/hasu-pos/backend/internal/middleware"
+	"github.com/annduke/hasu-pos/backend/internal/redis"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
 )
@@ -19,6 +22,7 @@ type healthResponse struct {
 	Status string `json:"status"`
 	Time   string `json:"time"`
 	DB     string `json:"db"`
+	Redis  string `json:"redis"`
 }
 
 func main() {
@@ -51,6 +55,27 @@ func main() {
 	}
 	log.Println("Migrations applied")
 
+	// Connect to Redis
+	redisURL := os.Getenv("REDIS_URL")
+	if redisURL == "" {
+		redisURL = "redis://localhost:6379"
+	}
+	redisClient, err := redis.Connect(ctx, redisURL)
+	if err != nil {
+		log.Fatalf("redis connection failed: %v", err)
+	}
+	defer redisClient.Close()
+	log.Println("Redis connected")
+
+	// Initialize auth
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		jwtSecret = "dev-secret-change-in-prod"
+		log.Println("WARNING: using default JWT_SECRET, set in production!")
+	}
+	authService := auth.NewService(pool, redisClient, jwtSecret)
+	authHandler := auth.NewHandler(authService)
+
 	r := chi.NewRouter()
 
 	r.Use(cors.Handler(cors.Options{
@@ -67,17 +92,33 @@ func main() {
 		if err := pool.Ping(r.Context()); err != nil {
 			dbStatus = "error"
 		}
+		redisStatus := "ok"
+		if err := redisClient.Ping(r.Context()); err != nil {
+			redisStatus = "error"
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(healthResponse{
 			Status: "ok",
 			Time:   time.Now().UTC().Format(time.RFC3339),
 			DB:     dbStatus,
+			Redis:  redisStatus,
 		})
 	})
 
 	r.Route("/api/v1", func(r chi.Router) {
-		// TODO: register v1 routes
-		_ = r
+		// Auth routes (public)
+		r.Route("/auth", func(r chi.Router) {
+			r.Post("/login", authHandler.Login)
+			r.Post("/refresh", authHandler.Refresh)
+			r.Post("/forgot-password", authHandler.ForgotPassword)
+		})
+
+		// Protected routes
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.JWTAuth(authService))
+			r.Post("/auth/logout", authHandler.Logout)
+			// TODO: add protected domain routes here
+		})
 	})
 
 	addr := ":" + port
