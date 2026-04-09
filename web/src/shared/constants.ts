@@ -22,6 +22,8 @@ export const API = {
 			`${API_BASE}/branches/${branchId}/inventory/${id}`,
 		inventoryAdjust: (id: string) =>
 			`${API_BASE}/branches/${branchId}/inventory/${id}/adjust`,
+		inventoryAdjustments: (id: string) =>
+			`${API_BASE}/branches/${branchId}/inventory/${id}/adjustments`,
 		inventoryImport: `${API_BASE}/branches/${branchId}/inventory/import`,
 		inventoryNegative: `${API_BASE}/branches/${branchId}/inventory/negative`,
 		promotions: `${API_BASE}/branches/${branchId}/promotions`,

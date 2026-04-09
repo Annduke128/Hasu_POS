@@ -14,7 +14,7 @@ export type SyncStatus = "pending" | "synced" | "failed";
 export type OwnerType = "hq" | "branch";
 export type PromotionType = "supplier" | "store";
 export type PromotionScope = "product" | "order";
-export type DiscountType = "percentage" | "fixed";
+export type DiscountType = "percentage" | "fixed_amount";
 
 // --- Auth ---
 
@@ -106,9 +106,54 @@ export interface InventoryItem {
 	product_id: string;
 	branch_id: string;
 	quantity: number;
-	product_name?: string;
-	product_sku?: string;
+	product_name: string;
+	product_sku: string;
+	barcode?: string;
+	created_at: string;
 	updated_at: string;
+}
+
+export interface InventoryAdjustment {
+	id: string;
+	product_id: string;
+	branch_id: string;
+	adjustment_type: string;
+	quantity_change: number;
+	quantity_before: number;
+	quantity_after: number;
+	reason?: string;
+	reference_id?: string;
+	reference_type?: string;
+	created_by?: string;
+	created_at: string;
+}
+
+export interface AdjustStockRequest {
+	quantity_change: number;
+	reason: string;
+}
+
+export interface ImportStockItem {
+	product_id: string;
+	quantity: number;
+}
+
+export interface ImportStockRequest {
+	items: ImportStockItem[];
+}
+
+export interface InventoryListResponse {
+	items: InventoryItem[];
+	total: number;
+	page: number;
+	page_size: number;
+}
+
+export interface AdjustmentListResponse {
+	adjustments: InventoryAdjustment[];
+	total: number;
+	page: number;
+	page_size: number;
 }
 
 export interface StockWarning {
@@ -123,21 +168,77 @@ export interface StockWarning {
 
 export interface Promotion {
 	id: string;
+	code: string;
 	name: string;
 	description?: string;
-	promotion_type: PromotionType;
+	promo_type: PromotionType;
 	scope: PromotionScope;
 	discount_type: DiscountType;
 	discount_value: number;
 	min_quantity?: number;
 	min_order_amount?: number;
-	product_id?: string;
 	branch_id?: string;
 	start_date: string;
 	end_date: string;
 	is_active: boolean;
+	created_by?: string;
 	created_at: string;
 	updated_at: string;
+}
+
+export interface PromoRule {
+	id: string;
+	promotion_id: string;
+	product_id?: string;
+	category?: string;
+	created_at: string;
+}
+
+export interface PromotionWithRules extends Promotion {
+	rules: PromoRule[];
+}
+
+export interface CreatePromoRuleRequest {
+	product_id?: string;
+	category?: string;
+}
+
+export interface CreatePromotionRequest {
+	code: string;
+	name: string;
+	description?: string;
+	promo_type: PromotionType;
+	scope: PromotionScope;
+	discount_type: DiscountType;
+	discount_value: number;
+	min_quantity?: number;
+	min_order_amount?: number;
+	branch_id?: string;
+	start_date: string;
+	end_date: string;
+	rules: CreatePromoRuleRequest[];
+}
+
+export interface UpdatePromotionRequest {
+	name?: string;
+	description?: string;
+	discount_value?: number;
+	min_quantity?: number;
+	min_order_amount?: number;
+	start_date?: string;
+	end_date?: string;
+	is_active?: boolean;
+}
+
+export interface TogglePromotionRequest {
+	is_active: boolean;
+}
+
+export interface PromotionListResponse {
+	promotions: PromotionWithRules[];
+	total: number;
+	page: number;
+	page_size: number;
 }
 
 // --- Orders ---
@@ -311,13 +412,58 @@ export interface SyncQueueItem {
 
 // --- Reports ---
 
-export interface SalesReport {
-	total_orders: number;
-	total_revenue: number;
+export interface SalesSummary {
+	period: string;
+	order_count: number;
+	return_count: number;
+	gross_sales: number;
 	total_discount: number;
 	total_vat: number;
-	total_returns: number;
-	net_revenue: number;
+	net_sales: number;
+	total_refunds: number;
+	revenue: number;
+	cash_amount: number;
+	transfer_amount: number;
+	card_amount: number;
+}
+
+export interface SalesReportResponse {
+	branch_id?: string;
+	date_from: string;
+	date_to: string;
+	group_by: string;
+	summary: SalesSummary;
+	breakdown: SalesSummary[];
+}
+
+export interface BranchSalesSummary {
+	branch_id: string;
+	branch_name: string;
+	branch_code: string;
+	order_count: number;
+	return_count: number;
+	gross_sales: number;
+	net_sales: number;
+	refunds: number;
+	revenue: number;
+}
+
+export interface ConsolidatedReportResponse {
+	date_from: string;
+	date_to: string;
+	total: SalesSummary;
+	branches: BranchSalesSummary[];
+}
+
+export interface NegativeStockItem {
+	product_id: string;
+	product_name: string;
+	product_sku: string;
+	branch_id: string;
+	branch_name: string;
+	branch_code: string;
+	quantity: number;
+	updated_at: string;
 }
 
 // --- API common ---

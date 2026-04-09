@@ -2,6 +2,15 @@
 
 import { Navigate, Route, Routes } from "react-router-dom";
 import { ForgotPasswordPage, LoginPage } from "../auth";
+import {
+	HQConflicts,
+	HQDashboard,
+	HQExport,
+	HQProducts,
+	HQPromotions,
+	HQReports,
+} from "../hq";
+import { InventoryPage } from "../inventory";
 import { POSPage } from "../pos";
 import { ReturnsPage } from "../returns";
 import { ROUTES } from "../shared/constants";
@@ -33,10 +42,7 @@ export function AppRouter() {
 								path="products"
 								element={<PlaceholderPage title="Quản lý sản phẩm" />}
 							/>
-							<Route
-								path="inventory"
-								element={<PlaceholderPage title="Quản lý tồn kho" />}
-							/>
+							<Route path="inventory" element={<InventoryPage />} />
 							<Route
 								path="promotions"
 								element={<PlaceholderPage title="Khuyến mãi" />}
@@ -59,30 +65,12 @@ export function AppRouter() {
 								index
 								element={<Navigate to={ROUTES.hq.dashboard} replace />}
 							/>
-							<Route
-								path="dashboard"
-								element={<PlaceholderPage title="HQ Dashboard" />}
-							/>
-							<Route
-								path="products"
-								element={<PlaceholderPage title="HQ - Sản phẩm" />}
-							/>
-							<Route
-								path="conflicts"
-								element={<PlaceholderPage title="Xung đột SKU" />}
-							/>
-							<Route
-								path="promotions"
-								element={<PlaceholderPage title="HQ - Khuyến mãi" />}
-							/>
-							<Route
-								path="reports"
-								element={<PlaceholderPage title="HQ - Báo cáo" />}
-							/>
-							<Route
-								path="export"
-								element={<PlaceholderPage title="Xuất dữ liệu CSV" />}
-							/>
+							<Route path="dashboard" element={<HQDashboard />} />
+							<Route path="products" element={<HQProducts />} />
+							<Route path="conflicts" element={<HQConflicts />} />
+							<Route path="promotions" element={<HQPromotions />} />
+							<Route path="reports" element={<HQReports />} />
+							<Route path="export" element={<HQExport />} />
 						</Route>
 					</Route>
 				</Route>

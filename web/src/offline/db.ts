@@ -37,7 +37,7 @@ export interface CachedInventory {
 export interface CachedPromotion {
 	id: string;
 	name: string;
-	promotion_type: string;
+	promo_type: string;
 	scope: string;
 	discount_type: string;
 	discount_value: number;
