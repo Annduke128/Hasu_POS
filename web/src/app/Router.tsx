@@ -3,6 +3,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { ForgotPasswordPage, LoginPage } from "../auth";
 import { POSPage } from "../pos";
+import { ReturnsPage } from "../returns";
 import { ROUTES } from "../shared/constants";
 import { RedirectIfAuth, RequireAuth, RequireRole } from "./AuthGuard";
 import { AppLayout, PlaceholderPage } from "./Layout";
@@ -22,10 +23,7 @@ export function AppRouter() {
 					{/* Branch routes */}
 					<Route element={<RequireRole role="branch" />}>
 						<Route path={ROUTES.pos} element={<POSPage />} />
-						<Route
-							path={ROUTES.returns}
-							element={<PlaceholderPage title="Đổi trả" />}
-						/>
+						<Route path={ROUTES.returns} element={<ReturnsPage />} />
 						<Route path={ROUTES.admin.root}>
 							<Route
 								index

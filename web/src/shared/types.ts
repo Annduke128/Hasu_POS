@@ -211,15 +211,17 @@ export interface Return {
 	id: string;
 	return_number: string;
 	order_id: string;
-	order_number: string;
 	branch_id: string;
 	created_by: string;
-	original_total: number;
-	return_amount: number;
+	subtotal: number;
+	discount_adjustment: number;
+	vat_adjustment: number;
+	refund_amount: number;
 	refund_method: PaymentMethod;
-	status: ReturnStatus;
 	reason?: string;
-	notes?: string;
+	is_synced: boolean;
+	synced_at?: string;
+	client_id?: string;
 	created_at: string;
 	updated_at: string;
 }
@@ -229,18 +231,35 @@ export interface ReturnItem {
 	return_id: string;
 	order_item_id: string;
 	product_id: string;
-	product_name: string;
-	product_sku: string;
 	quantity: number;
 	unit_price: number;
-	discount_amount: number;
-	vat_amount: number;
-	line_total: number;
+	refund_amount: number;
 	created_at: string;
 }
 
 export interface ReturnWithItems extends Return {
 	items: ReturnItem[];
+}
+
+export interface CreateReturnItemRequest {
+	order_item_id: string;
+	quantity: number;
+}
+
+export interface CreateReturnRequest {
+	order_id: string;
+	items: CreateReturnItemRequest[];
+	refund_method: PaymentMethod;
+	reason?: string;
+	is_synced?: boolean;
+	client_id?: string;
+}
+
+export interface ReturnListResponse {
+	returns: Return[];
+	total: number;
+	page: number;
+	page_size: number;
 }
 
 // --- SKU Conflicts ---
