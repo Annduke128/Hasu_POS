@@ -1,0 +1,20 @@
+# Production overrides — use with:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+
+services:
+  api:
+    build:
+      context: ./backend
+      target: prod
+    environment:
+      MIGRATIONS_DIR: /migrations
+    volumes: [] # no host mount in prod
+
+  web:
+    build:
+      context: ./web
+      target: prod
+    ports:
+      - "80:80"
+    environment: [] # no VITE_API_TARGET needed — nginx proxies directly
+    volumes: [] # no host mount in prod
