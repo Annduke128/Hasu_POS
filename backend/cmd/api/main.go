@@ -19,6 +19,7 @@ import (
 	"github.com/annduke/hasu-pos/backend/internal/orders"
 	"github.com/annduke/hasu-pos/backend/internal/promotions"
 	"github.com/annduke/hasu-pos/backend/internal/redis"
+	"github.com/annduke/hasu-pos/backend/internal/returns"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
 )
@@ -106,6 +107,10 @@ func main() {
 	// Initialize orders (depends on inventory + promotions)
 	ordersService := orders.NewService(pool, inventoryService, promotionsService)
 	ordersHandler := orders.NewHandler(ordersService)
+
+	// Initialize returns (depends on inventory + promotions)
+	returnsService := returns.NewService(pool, inventoryService, promotionsService)
+	returnsHandler := returns.NewHandler(returnsService)
 
 	r := chi.NewRouter()
 
@@ -205,6 +210,13 @@ func main() {
 					r.Get("/", ordersHandler.ListOrders)
 					r.Post("/", ordersHandler.CreateOrder)
 					r.Get("/{orderID}", ordersHandler.GetOrder)
+				})
+
+				// Returns
+				r.Route("/returns", func(r chi.Router) {
+					r.Get("/", returnsHandler.ListReturns)
+					r.Post("/", returnsHandler.CreateReturn)
+					r.Get("/{returnID}", returnsHandler.GetReturn)
 				})
 			})
 

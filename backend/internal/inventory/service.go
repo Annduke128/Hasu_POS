@@ -306,9 +306,28 @@ func (s *Service) IncrementStock(ctx context.Context, productID, branchID string
 		_ = tx.Rollback(ctx)
 	}()
 
+	inv, err := s.incrementStockInternal(ctx, tx, productID, branchID, quantity, returnID, accountID)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit tx: %w", err)
+	}
+
+	return inv, nil
+}
+
+// IncrementStockTx increases stock within an existing transaction (used by returns)
+func (s *Service) IncrementStockTx(ctx context.Context, tx pgx.Tx, productID, branchID string, quantity float64, returnID string, accountID string) (*Inventory, error) {
+	return s.incrementStockInternal(ctx, tx, productID, branchID, quantity, returnID, accountID)
+}
+
+// incrementStockInternal is the shared implementation for IncrementStock and IncrementStockTx
+func (s *Service) incrementStockInternal(ctx context.Context, tx pgx.Tx, productID, branchID string, quantity float64, returnID string, accountID string) (*Inventory, error) {
 	var existingID string
 	var currentQty float64
-	err = tx.QueryRow(ctx, `
+	err := tx.QueryRow(ctx, `
 		SELECT id, quantity FROM inventory
 		WHERE product_id = $1 AND branch_id = $2
 		FOR UPDATE
@@ -347,10 +366,6 @@ func (s *Service) IncrementStock(ctx context.Context, productID, branchID string
 	`, productID, branchID, quantity, currentQty, newQty, referenceID, referenceType, createdBy)
 	if err != nil {
 		return nil, fmt.Errorf("insert adjustment: %w", err)
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return nil, fmt.Errorf("commit tx: %w", err)
 	}
 
 	return inv, nil
