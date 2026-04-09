@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/annduke/hasu-pos/backend/internal/auth"
+	"github.com/annduke/hasu-pos/backend/internal/catalog"
 	"github.com/annduke/hasu-pos/backend/internal/db"
 	"github.com/annduke/hasu-pos/backend/internal/middleware"
 	"github.com/annduke/hasu-pos/backend/internal/redis"
@@ -82,12 +83,16 @@ func main() {
 	authService := auth.NewService(pool, redisClient, jwtSecret)
 	authHandler := auth.NewHandler(authService)
 
+	// Initialize catalog
+	catalogService := catalog.NewService(pool)
+	catalogHandler := catalog.NewHandler(catalogService)
+
 	r := chi.NewRouter()
 
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{"*"},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
+		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token", "X-API-Key"},
 		ExposedHeaders:   []string{"Link"},
 		AllowCredentials: false,
 		MaxAge:           300,
@@ -136,12 +141,20 @@ func main() {
 			// Branch-scoped routes (branch users only see their data)
 			r.Route("/branches/{branchID}", func(r chi.Router) {
 				r.Use(middleware.BranchIsolation)
-				// Placeholder — will be replaced by domain routes
-				r.Get("/", func(w http.ResponseWriter, r *http.Request) {
-					branchID := chi.URLParam(r, "branchID")
-					respondJSON(w, http.StatusOK, map[string]string{
-						"branch_id": branchID,
-						"message":   "branch data placeholder",
+
+				// Products (catalog)
+				r.Route("/products", func(r chi.Router) {
+					r.Get("/", catalogHandler.ListProducts)
+					r.Post("/", catalogHandler.CreateProduct)
+					r.Get("/barcode/{barcode}", catalogHandler.LookupByBarcode)
+					r.Route("/{productID}", func(r chi.Router) {
+						r.Get("/", catalogHandler.GetProduct)
+						r.Put("/", catalogHandler.UpdateProduct)
+						r.Delete("/", catalogHandler.DeleteProduct)
+						// Branch price overrides
+						r.Get("/price", catalogHandler.GetBranchPrice)
+						r.Put("/price", catalogHandler.SetBranchPrice)
+						r.Delete("/price", catalogHandler.DeleteBranchPrice)
 					})
 				})
 			})
@@ -150,12 +163,9 @@ func main() {
 			r.Route("/hq", func(r chi.Router) {
 				r.Use(middleware.RequireHQ)
 				r.Use(middleware.HQReadOnly)
-				// Placeholder — will be replaced by HQ domain routes
-				r.Get("/", func(w http.ResponseWriter, r *http.Request) {
-					respondJSON(w, http.StatusOK, map[string]string{
-						"message": "HQ dashboard placeholder",
-					})
-				})
+
+				// HQ product list (all products across system)
+				r.Get("/products", catalogHandler.HQListProducts)
 			})
 
 			// Export routes (require API key + HQ role)
