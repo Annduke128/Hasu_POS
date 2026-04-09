@@ -22,6 +22,7 @@ import (
 	"github.com/annduke/hasu-pos/backend/internal/redis"
 	"github.com/annduke/hasu-pos/backend/internal/reports"
 	"github.com/annduke/hasu-pos/backend/internal/returns"
+	"github.com/annduke/hasu-pos/backend/internal/sync"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
 )
@@ -121,6 +122,10 @@ func main() {
 	// Initialize e-invoice
 	einvoiceService := einvoice.NewService(pool)
 	einvoiceHandler := einvoice.NewHandler(einvoiceService)
+
+	// Initialize sync
+	syncService := sync.NewService(pool)
+	syncHandler := sync.NewHandler(syncService)
 
 	r := chi.NewRouter()
 
@@ -241,6 +246,15 @@ func main() {
 					r.Post("/", einvoiceHandler.CreatePreview)
 					r.Get("/{previewID}", einvoiceHandler.GetPreview)
 					r.Patch("/{previewID}/preview", einvoiceHandler.MarkPreviewed)
+				})
+
+				// Sync (offline push/pull)
+				r.Route("/sync", func(r chi.Router) {
+					r.Post("/push", syncHandler.Push)
+					r.Get("/pull", syncHandler.Pull)
+					r.Get("/status", syncHandler.GetStatus)
+					r.Get("/queue", syncHandler.ListQueue)
+					r.Post("/retry", syncHandler.RetryFailed)
 				})
 			})
 
