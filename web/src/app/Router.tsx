@@ -1,26 +1,18 @@
 // Full route definitions with role-based guards
 
 import { Navigate, Route, Routes } from "react-router-dom";
+import { ForgotPasswordPage, LoginPage } from "../auth";
 import { ROUTES } from "../shared/constants";
 import { RedirectIfAuth, RequireAuth, RequireRole } from "./AuthGuard";
 import { AppLayout, PlaceholderPage } from "./Layout";
-
-// Lazy-loaded pages will be added as tasks progress.
-// For now, placeholders.
 
 export function AppRouter() {
 	return (
 		<Routes>
 			{/* Public routes */}
 			<Route element={<RedirectIfAuth />}>
-				<Route
-					path={ROUTES.login}
-					element={<PlaceholderPage title="Đăng nhập" />}
-				/>
-				<Route
-					path={ROUTES.forgotPassword}
-					element={<PlaceholderPage title="Quên mật khẩu" />}
-				/>
+				<Route path={ROUTES.login} element={<LoginPage />} />
+				<Route path={ROUTES.forgotPassword} element={<ForgotPasswordPage />} />
 			</Route>
 
 			{/* Authenticated routes */}
