@@ -1,3 +1,7 @@
+# Base config — shared by dev and prod.
+# Dev:  docker compose up -d --build  (auto-loads docker-compose.override.yml)
+# Prod: docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env up -d --build
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -5,9 +9,7 @@ services:
     environment:
       POSTGRES_DB: hasu_pos
       POSTGRES_USER: hasu
-      POSTGRES_PASSWORD: hasu_secret
-    ports:
-      - "5432:5432"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hasu_secret}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -19,8 +21,6 @@ services:
   redis:
     image: redis:7-alpine
     container_name: hasu_pos_redis
-    ports:
-      - "6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -33,36 +33,24 @@ services:
     container_name: hasu_pos_api
     build:
       context: ./backend
-      target: dev
-    ports:
-      - "8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://hasu:hasu_secret@postgres:5432/hasu_pos?sslmode=disable
+      DATABASE_URL: postgres://hasu:${POSTGRES_PASSWORD:-hasu_secret}@postgres:5432/hasu_pos?sslmode=disable
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: dev-secret-change-in-prod
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-in-prod}
+      EXPORT_API_KEY: ${EXPORT_API_KEY:-dev-export-key-change-in-prod}
       PORT: "8080"
-    volumes:
-      - ./backend:/app
 
   web:
     container_name: hasu_pos_web
     build:
       context: ./web
-      target: dev
-    ports:
-      - "5173:5173"
     depends_on:
       - api
-    environment:
-      VITE_API_TARGET: http://api:8080
-    volumes:
-      - ./web:/app
-      - /app/node_modules
 
 volumes:
   postgres_data:

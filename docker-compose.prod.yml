@@ -1,20 +1,20 @@
 # Production overrides — use with:
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env up -d --build
+#
+# Postgres/Redis NOT exposed to host. API on 8080, Web on 80.
+# Block API port if desired: ufw deny 8080 (nginx already proxies /api/).
 
 services:
   api:
     build:
-      context: ./backend
       target: prod
+    ports:
+      - "8080:8080"
     environment:
       MIGRATIONS_DIR: /migrations
-    volumes: [] # no host mount in prod
 
   web:
     build:
-      context: ./web
       target: prod
     ports:
       - "80:80"
-    environment: [] # no VITE_API_TARGET needed — nginx proxies directly
-    volumes: [] # no host mount in prod

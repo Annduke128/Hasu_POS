@@ -1,0 +1,30 @@
+# Dev overrides — auto-loaded by `docker compose up`.
+# Exposes all ports to host, mounts source for hot-reload.
+
+services:
+  postgres:
+    ports:
+      - "5432:5432"
+
+  redis:
+    ports:
+      - "6379:6379"
+
+  api:
+    build:
+      target: dev
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./backend:/app
+
+  web:
+    build:
+      target: dev
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_TARGET: http://api:8080
+    volumes:
+      - ./web:/app
+      - /app/node_modules
